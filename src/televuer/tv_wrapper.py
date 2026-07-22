@@ -164,6 +164,19 @@ class TeleStateData:
     right_aButton: bool = False            # True if A button is pressed
     right_bButton: bool = False            # True if B button is pressed
 
+
+
+@dataclass
+class OpenXRData:
+    head_pose: np.ndarray       # (4,4) SE(3) pose of head matrix
+    left_arm_pose: np.ndarray
+    right_arm_pose: np.ndarray
+    left_hand_positions: np.ndarray
+    right_hand_positions: np.ndarray
+    left_hand_orientations: np.ndarray
+    right_hand_orientations: np.ndarray
+
+
 @dataclass
 class TeleData:
     head_pose: np.ndarray       # (4,4) SE(3) pose of head matrix
@@ -178,10 +191,13 @@ class TeleData:
     left_trigger_value: float = None  # float (10.0 ~ 0.0) trigger pull depth
     right_trigger_value: float = None # float (10.0 ~ 0.0) trigger pull depth
     tele_state: TeleStateData = field(default_factory=TeleStateData)
+    openxr_state: OpenXRData = field(default_factory=OpenXRData)
+
+
 
 
 class TeleVuerWrapper:
-    def __init__(self, binocular: bool, use_hand_tracking: bool, img_shape, img_shm_name, return_state_data: bool = True, return_hand_rot_data: bool = False,
+    def __init__(self, binocular: bool, use_hand_tracking: bool, img_shape, img_shm_name, return_state_data: bool = True, return_hand_rot_data: bool = False, return_openxr_data: bool = True,
                        cert_file = None, key_file = None, ngrok = False, webrtc = False):
         """
         TeleVuerWrapper is a wrapper for the TeleVuer class, which handles XR device's data suit for robot control.
@@ -198,6 +214,7 @@ class TeleVuerWrapper:
         """
         self.use_hand_tracking = use_hand_tracking
         self.return_state_data = return_state_data
+        self.return_openxr_data = return_openxr_data
         self.return_hand_rot_data = return_hand_rot_data
         self.tvuer = TeleVuer(binocular, use_hand_tracking, img_shape, img_shm_name, cert_file=cert_file, key_file=key_file,
                                 ngrok=ngrok, webrtc=webrtc)
@@ -338,6 +355,17 @@ class TeleVuerWrapper:
             else:
                 hand_state = None
 
+            if self.return_openxr_data:
+                openxr_state = OpenXRData(
+                    head_pose=self.tvuer.head_pose,     # (4,4) SE(3) pose of head matrix
+                    left_arm_pose=self.tvuer.left_arm_pose,
+                    right_arm_pose=self.tvuer.right_arm_pose,
+                    left_hand_positions=self.tvuer.left_hand_positions,
+                    right_hand_positions=self.tvuer.right_hand_positions,
+                    left_hand_orientations=self.tvuer.left_hand_orientations,
+                    right_hand_orientations=self.tvuer.right_hand_orientations
+                )
+
             return TeleData(
                 head_pose=Brobot_world_head,
                 left_arm_pose=left_IPunitree_Brobot_waist_arm,
@@ -348,7 +376,8 @@ class TeleVuerWrapper:
                 right_hand_rot=right_Brobot_arm_hand_rot,
                 left_pinch_value=self.tvuer.left_hand_pinch_value * 100.0,
                 right_pinch_value=self.tvuer.right_hand_pinch_value * 100.0,
-                tele_state=hand_state
+                tele_state=hand_state,
+                openxr_state=openxr_state
             )
         else:
             # Controller pose data directly follows the (initial pose) Unitree Humanoid Arm URDF Convention (thus no transform is needed).
